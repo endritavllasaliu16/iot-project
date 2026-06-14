@@ -1,0 +1,90 @@
+# Traffic Monitoring IoT system — infrastructure
+# Runs the mandatory Java-based services (Kafka, Cassandra, Spark) in containers
+# so nothing has to be installed natively on macOS/arm64.
+#
+# Service map:
+#   kafka     -> broker (KRaft mode, no Zookeeper). Host access on localhost:29092
+#   cassandra -> storage. Host access on localhost:9042
+#   spark     -> runs the PySpark Structured Streaming job. UI on localhost:4040
+
+services:
+  kafka:
+    image: apache/kafka:3.8.1
+    container_name: traffic-kafka
+    ports:
+      - "29092:29092" # host clients (simulator) connect here
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      # Three listeners: internal broker, controller quorum, and a host-facing one.
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,PLAINTEXT_HOST://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: 3
+      CLUSTER_ID: "5L6g3nShT-eMCtK--X86sw"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list || exit 1",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+
+  cassandra:
+    image: cassandra:4.1
+    container_name: traffic-cassandra
+    ports:
+      - "9042:9042" # host clients (dashboard) connect here
+    environment:
+      CASSANDRA_CLUSTER_NAME: traffic-cluster
+      # Keep memory modest for a laptop demo.
+      MAX_HEAP_SIZE: 768M
+      HEAP_NEWSIZE: 192M
+    volumes:
+      - cassandra-data:/var/lib/cassandra
+      - ./infra/cassandra/init.cql:/init.cql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+
+  spark:
+    build: ./infra/spark
+    image: traffic-spark:3.5.3
+    container_name: traffic-spark
+    user: root
+    depends_on:
+      kafka:
+        condition: service_healthy
+      cassandra:
+        condition: service_healthy
+    ports:
+      - "4040:4040" # Spark UI for the performance analysis section
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+      KAFKA_READINGS_TOPIC: traffic-readings
+      KAFKA_ALERTS_TOPIC: traffic-alerts
+      CASSANDRA_HOST: cassandra
+      CASSANDRA_KEYSPACE: traffic
+    volumes:
+      - ./streaming:/app/streaming
+      - ./ml:/app/ml
+      - ./checkpoints:/app/checkpoints
+      - ./benchmark:/app/benchmark
+    working_dir: /app
+    # Stays alive; the streaming job is launched with `make stream`.
+    command: ["sleep", "infinity"]
+
+volumes:
+  cassandra-data:

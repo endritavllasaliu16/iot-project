@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Traffic Monitoring — Live</title>
+		<link rel="stylesheet" href="/static/vendor/leaflet.css" />
+		<link rel="stylesheet" href="/static/style.css" />
+	</head>
+	<body>
+		<header>
+			<h1>
+				🚦 Traffic Monitoring
+				<span class="sub">real-time IoT pipeline</span>
+			</h1>
+			<div class="status">
+				<span id="conn-dot" class="dot off"></span
+				><span id="conn-text">connecting…</span>
+			</div>
+		</header>
+
+		<section class="cards">
+			<div class="card">
+				<div class="card-val" id="stat-sensors">–</div>
+				<div class="card-label">Sensors</div>
+			</div>
+			<div class="card">
+				<div class="card-val" id="stat-speed">–</div>
+				<div class="card-label">Avg speed (km/h)</div>
+			</div>
+			<div class="card">
+				<div class="card-val" id="stat-vehicles">–</div>
+				<div class="card-label">Vehicles on road</div>
+			</div>
+			<div class="card alert">
+				<div class="card-val" id="stat-alerts">–</div>
+				<div class="card-label">Active alerts</div>
+			</div>
+		</section>
+
+		<main>
+			<div class="panel map-panel">
+				<div id="map"></div>
+				<div class="legend">
+					<span><i class="sw free"></i>Free</span>
+					<span><i class="sw moderate"></i>Moderate</span>
+					<span><i class="sw heavy"></i>Heavy</span>
+					<span><i class="sw severe"></i>Severe</span>
+				</div>
+			</div>
+
+			<div class="side">
+				<div class="panel">
+					<h2 id="chart-title">Select a sensor on the map</h2>
+					<div id="prediction" class="prediction hidden"></div>
+					<canvas id="chart" height="180"></canvas>
+				</div>
+
+				<div class="panel alerts-panel">
+					<h2>Live alerts</h2>
+					<ul id="alerts">
+						<li class="muted">No alerts yet…</li>
+					</ul>
+				</div>
+			</div>
+		</main>
+
+		<script src="/static/vendor/leaflet.js"></script>
+		<script src="/static/vendor/chart.umd.min.js"></script>
+		<script src="/static/app.js"></script>
+	</body>
+</html>
